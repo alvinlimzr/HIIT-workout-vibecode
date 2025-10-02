@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Room HIIT Timer — Athlete Mode</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#151925; --accent:#5ee1a9; --accent2:#7aa2f7; --text:#e6e6e6;
+    --muted:#9aa3b2; --danger:#ff6b6b; --warn:#ffd166; --ok:#5ee1a9;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,sans-serif;
+    background:linear-gradient(160deg,#0b0d13,#0f1115 40%,#0b0d13);
+    color:var(--text); min-height:100svh; display:flex; align-items:center; justify-content:center;
+  }
+  .wrap{
+    width:min(900px,94vw); margin:16px auto; padding:18px; background:rgba(21,25,37,.9);
+    border:1px solid #1f2537; border-radius:18px; box-shadow:0 20px 50px rgba(0,0,0,.35);
+  }
+  header{
+    display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+  }
+  h1{font-size:clamp(20px,4.5vw,30px); margin:0; letter-spacing:.5px}
+  .meta{
+    display:flex; gap:14px; flex-wrap:wrap; color:var(--muted); font-size:14px
+  }
+  .meta span{display:inline-flex; align-items:center; gap:6px; padding:6px 10px; background:#0f1320; border-radius:999px; border:1px solid #20263a}
+  .stage{
+    margin:18px 0; padding:16px; background:#0f1320; border:1px solid #20263a; border-radius:16px;
+    display:grid; grid-template-columns:1fr; gap:10px;
+  }
+  .big-timer{
+    font-variant-numeric:tabular-nums; font-weight:800; font-size:clamp(44px,10vw,84px);
+    text-align:center; line-height:1; letter-spacing:1px;
+  }
+  .label{
+    text-transform:uppercase; letter-spacing:.15em; font-weight:700; color:var(--muted);
+    text-align:center; font-size:12px; margin-top:-6px
+  }
+  .movement{
+    text-align:center; font-size:clamp(20px,4.5vw,28px); font-weight:700; margin:6px 0 2px;
+  }
+  .next{
+    text-align:center; color:var(--muted); font-size:14px
+  }
+  .progress{
+    width:100%; height:12px; background:#0b0e18; border:1px solid #20263a; border-radius:999px; overflow:hidden;
+  }
+  .progress > div{
+    height:100%; width:0%; background:linear-gradient(90deg,var(--accent),var(--accent2));
+    transition:width .2s linear;
+  }
+  .controls{
+    display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:8px;
+  }
+  button{
+    appearance:none; border:none; border-radius:12px; padding:12px 16px; font-weight:700; cursor:pointer;
+    color:#0b0d13; background:var(--accent); transition:transform .05s ease,filter .15s ease,background .2s;
+  }
+  button.secondary{background:#2d3550; color:var(--text); border:1px solid #3a4570}
+  button.warn{background:var(--warn); color:#222}
+  button.stop{background:var(--danger); color:#fff}
+  button:active{transform:translateY(1px)}
+  .grid{
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin-top:12px
+  }
+  .card{
+    padding:12px; background:#0f1320; border:1px solid #20263a; border-radius:12px; min-height:72px;
+  }
+  .kpi{font-weight:800; font-size:22px}
+  .muted{color:var(--muted); font-size:12px}
+  .pill{display:inline-block; padding:4px 10px; border-radius:999px; background:#0b0e18; border:1px solid #20263a; color:var(--muted); font-size:12px}
+  footer{
+    color:var(--muted); font-size:12px; display:flex; justify-content:space-between; margin-top:10px; gap:10px; flex-wrap:wrap;
+  }
+  .phase-badge{
+    text-transform:uppercase; font-weight:800; letter-spacing:.12em; font-size:11px; padding:6px 10px; border-radius:999px; width:max-content
+  }
+  .work{background:rgba(94,225,169,.16); border:1px solid rgba(94,225,169,.45); color:var(--ok)}
+  .rest{background:rgba(122,162,247,.12); border:1px solid rgba(122,162,247,.45); color:var(--accent2)}
+  .finisher{background:rgba(255,107,107,.12); border:1px solid rgba(255,107,107,.45); color:var(--danger)}
+  .cooldown{background:rgba(255,209,102,.12); border:1px solid rgba(255,209,102,.45); color:var(--warn)}
+  .toast{
+    position:fixed; inset:auto 12px 12px auto; background:#0f1320; color:var(--text); border:1px solid #20263a;
+    padding:10px 12px; border-radius:10px; font-size:12px; opacity:.95
+  }
+  .sr{position:absolute !important; left:-9999px; width:1px; height:1px; overflow:hidden}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>HIIT Room Timer — Athlete Mode</h1>
+    <div class="meta">
+      <span>⏱️ Total ~ <b id="total-est">30:00</b></span>
+      <span>📍 Melbourne</span>
+      <span>🎧 Sounds on</span>
+    </div>
+  </header>
+
+  <section class="stage">
+    <div class="phase-badge work" id="phase-badge">Warm-Up</div>
+    <div class="movement" id="movement">High Knees</div>
+    <div class="label" id="round-label">Round 1 / 4</div>
+    <div class="big-timer" id="timer">00:40</div>
+    <div class="next" id="next">Next: Jumping Jacks</div>
+    <div class="progress"><div id="progress-bar"></div></div>
+    <div class="controls">
+      <button id="start">▶ Start</button>
+      <button id="pause" class="secondary">⏸ Pause</button>
+      <button id="skip" class="warn">⏭ Skip</button>
+      <button id="back" class="secondary">⏮ Back</button>
+      <button id="reset" class="stop">⟲ Reset</button>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <div class="kpi" id="kpi-phase">Warm-Up</div>
+      <div class="muted">Current phase</div>
+    </div>
+    <div class="card">
+      <div class="kpi" id="kpi-round">1 / 4</div>
+      <div class="muted">Round</div>
+    </div>
+    <div class="card">
+      <div class="kpi" id="kpi-hr">—</div>
+      <div class="muted">Recommended effort</div>
+    </div>
+    <div class="card">
+      <div class="kpi" id="kpi-total">00:00</div>
+      <div class="muted">Elapsed</div>
+    </div>
+  </section>
+
+  <footer>
+    <div>Space: Start/Pause • N: Next • B: Back • R: Reset</div>
+    <div class="pill">40s work / 20s rest • 4 rounds • Tabata finisher 20:10 × 6</div>
+  </footer>
+</div>
+
+<div class="toast" id="toast" style="display:none;"></div>
+
+<script>
+/* ===== Workout Definition (edit if you want to tweak) ===== */
+const WORK = 40, REST = 20, ROUNDS = 4;
+const MAIN_MOVES = [
+  "Burpee → Tuck Jump",
+  "Mountain Climber Sprints",
+  "Plyo Lunges (Switch Jumps)",
+  "Push-Up + Shoulder Taps",
+  "Squat Jump Pulses (3+1)",
+  "Plank Jacks",
+  "Skater Bounds"
+];
+
+const plan = [];
+// Warm-up (5 min total)
+const warmup = [
+  ["High Knees", 45], ["Jumping Jacks", 45], ["Arm Circles & Torso Twists", 45],
+  ["Butt Kicks", 45], ["Dynamic Lunges", 60]
+];
+warmup.forEach(([name,d])=>plan.push({phase:"Warm-Up", mode:"work", name, dur:d}));
+
+// Main 4 rounds, each: 7 x (40 work + 20 rest)
+for (let r=1;r<=ROUNDS;r++){
+  MAIN_MOVES.forEach((name,idx)=>{
+    plan.push({phase:"Main", mode:"work", name, dur:WORK, round:r});
+    // No rest after the last move of last round (go straight to finisher cue)
+    const isLastOfRound = idx===MAIN_MOVES.length-1;
+    const isLastRound = r===ROUNDS;
+    if(!(isLastOfRound && isLastRound)){
+      plan.push({phase:"Main", mode:"rest", name:"Rest", dur:REST, round:r});
+    }
+  });
+}
+
+// Finisher: Tabata Burpees 20/10 × 6 (3 minutes)
+for (let i=1;i<=6;i++){
+  plan.push({phase:"Finisher", mode:"work", name:"Burpees — MAX", dur:20, tabata:i});
+  if(i<6) plan.push({phase:"Finisher", mode:"rest", name:"Rest", dur:10, tabata:i});
+}
+
+// Cool down (about 2–3 min)
+const cooldown = [
+  ["Jog in Place (Easy)", 60],
+  ["Hip Flexor Stretch — Left", 30],
+  ["Hip Flexor Stretch — Right", 30],
+  ["Forward Fold — Hamstrings", 60],
+];
+cooldown.forEach(([name,d])=>plan.push({phase:"Cool-Down", mode:"rest", name, dur:d}));
+
+/* ===== UI Elements ===== */
+const el = (id)=>document.getElementById(id);
+const timerEl=el('timer'), moveEl=el('movement'), nextEl=el('next');
+const badgeEl=el('phase-badge'), roundLabel=el('round-label');
+const kPhase=el('kpi-phase'), kRound=el('kpi-round'), kEff=el('kpi-hr'), kTotal=el('kpi-total');
+const bar=el('progress-bar'), toast=el('toast');
+const btnStart=el('start'), btnPause=el('pause'), btnSkip=el('skip'), btnBack=el('back'), btnReset=el('reset');
+const totalEstEl=el('total-est');
+
+function secsToMMSS(s){
+  const m=Math.floor(s/60), ss=(s%60).toString().padStart(2,'0');
+  return `${m}:${ss}`;
+}
+const totalPlanned = plan.reduce((a,b)=>a+b.dur,0);
+totalEstEl.textContent = secsToMMSS(totalPlanned);
+
+/* ===== Sound (WebAudio beeps) ===== */
+let audioCtx;
+function beep(freq=600,ms=120,vol=0.15){
+  try{
+    if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.frequency.value=freq; o.type='sine';
+    g.gain.value=vol; o.connect(g); g.connect(audioCtx.destination);
+    o.start(); setTimeout(()=>{o.stop();}, ms);
+  }catch(e){}
+}
+function tickBeep(t){ // 3-2-1 beeps
+  if(t===3) beep(700,120);
+  if(t===2) beep(700,120);
+  if(t===1) beep(1000,180);
+}
+function phaseBeep(mode){ // work vs rest tones
+  if(mode==='work') beep(880,180,0.2); else beep(480,160,0.18);
+}
+
+/* ===== Engine ===== */
+let idx=0, remaining=plan[0].dur, running=false, interval=null, totalElapsed=0;
+
+function setBadge(phase, mode){
+  badgeEl.className='phase-badge '+
+    (phase==='Finisher'?'finisher': phase==='Cool-Down'?'cooldown' : mode==='work'?'work':'rest');
+  badgeEl.textContent = phase;
+}
+function updateUI(){
+  const step = plan[idx];
+  setBadge(step.phase, step.mode);
+  moveEl.textContent = step.name;
+  timerEl.textContent = secsToMMSS(remaining);
+  const next = plan[idx+1];
+  nextEl.textContent = next ? `Next: ${next.name}${next.round?` (R${next.round})`:''}` : 'Session Complete ✅';
+  roundLabel.textContent = step.phase==='Main' ? `Round ${step.round} / ${ROUNDS}` :
+                           step.phase==='Finisher' ? `Tabata ${step.tabata} / 6` : '—';
+  kPhase.textContent = step.phase;
+  kRound.textContent = step.phase==='Main' ? `${step.round} / ${ROUNDS}` : '—';
+  // Effort cue
+  if(step.phase==='Main'){
+    kEff.textContent = step.mode==='work' ? 'RPE 8–9 / MAX speed, clean landings' : 'RPE 3–4 / Nose-breathe';
+  } else if(step.phase==='Finisher'){
+    kEff.textContent = step.mode==='work' ? 'RPE 9–10 / All-out' : 'RPE 3';
+  } else if(step.phase==='Warm-Up'){
+    kEff.textContent = 'RPE 4–5 / Build heat';
+  } else {
+    kEff.textContent = 'RPE 2–3 / Downshift';
+  }
+  kTotal.textContent = secsToMMSS(totalElapsed);
+  const pct = 100 * (1 - remaining/step.dur);
+  bar.style.width = `${pct}%`;
+}
+function toastMsg(msg,ms=1500){
+  toast.textContent = msg; toast.style.display='block';
+  setTimeout(()=>toast.style.display='none', ms);
+}
+
+function goNext(playTone=true){
+  if(idx < plan.length-1){
+    const prev = plan[idx];
+    idx++; remaining = plan[idx].dur;
+    if(playTone) phaseBeep(plan[idx].mode);
+    // add distinct tone when entering finisher
+    if(plan[idx].phase==='Finisher' && (!prev || prev.phase!=='Finisher')) { beep(1200,220,0.22); }
+    updateUI();
+  } else {
+    running=false; clearInterval(interval); interval=null;
+    beep(1200,260,0.22); beep(1200,260,0.22);
+    moveEl.textContent = 'Done! Crushed it 🙌';
+    nextEl.textContent = 'Hydrate. Walk it off. Box breathing 2 min.';
+    toastMsg('Session complete!');
+  }
+}
+
+function goBack(){
+  if(idx>0){ idx--; remaining=plan[idx].dur; updateUI(); }
+}
+
+function tick(){
+  if(!running) return;
+  remaining--; totalElapsed++;
+  if(remaining<=3 && remaining>0) tickBeep(remaining);
+  if(remaining<=0){ goNext(); }
+  updateUI();
+}
+
+function start(){
+  if(running) return;
+  running=true;
+  // resume audio context on user gesture
+  try{ if(audioCtx && audioCtx.state==='suspended') audioCtx.resume(); }catch(e){}
+  interval = setInterval(tick, 1000);
+  toastMsg('Go!');
+}
+
+function pause(){
+  running=false;
+  if(interval){ clearInterval(interval); interval=null; }
+  toastMsg('Paused');
+}
+
+function reset(){
+  running=false; if(interval){clearInterval(interval); interval=null;}
+  idx=0; remaining=plan[0].dur; totalElapsed=0; updateUI(); toastMsg('Reset');
+}
+
+/* ===== Controls & Shortcuts ===== */
+btnStart.addEventListener('click', start);
+btnPause.addEventListener('click', pause);
+btnSkip.addEventListener('click', ()=>{ goNext(false); });
+btnBack.addEventListener('click', goBack);
+btnReset.addEventListener('click', reset);
+
+document.addEventListener('keydown', (e)=>{
+  if(e.key===' '){ e.preventDefault(); running?pause():start(); }
+  if(e.key.toLowerCase()==='n') goNext(false);
+  if(e.key.toLowerCase()==='b') goBack();
+  if(e.key.toLowerCase()==='r') reset();
+});
+
+/* ===== Initialize ===== */
+updateUI();
+</script>
+</body>
+</html>
